@@ -164,6 +164,7 @@ jobs:
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
+          printf '\nandroid.useAndroidX=true\n' >> project/gradle.properties
           cat > project/app/src/main/java/com/nextlesson/app/Extras.java <<'JAVA'
           package com.nextlesson.app;
           import android.app.*;
