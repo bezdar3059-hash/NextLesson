@@ -151,8 +151,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 3; versionName '1.2'")
-          assert "versionCode 3" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 4; versionName '1.3'")
+          assert "versionCode 4" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.2",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.3",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.2")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.3")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>2);
+                boolean newer=major>1||(major==1&&minor>3);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -423,6 +423,124 @@ jobs:
           cat > project/app/src/main/res/xml/widget_info.xml <<'WIDGET_FILE'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="155dp" android:minResizeWidth="180dp" android:minResizeHeight="130dp" android:targetCellWidth="4" android:targetCellHeight="3" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
           WIDGET_FILE
+      - name: Style widget after video reference
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          base=Path("project/app/src/main")
+          p=base/"java/com/nextlesson/app/LessonWidget.java";s=p.read_text()
+          s=s.replace('int accent=Store.accent(c); v.setTextColor(R.id.card_status,accent);v.setTextColor(R.id.card_timer,accent);','''int accent=Store.accent(c);
+            android.content.SharedPreferences prefs=c.getSharedPreferences("data",0);
+            int opacity=prefs.getInt("widget_opacity",95), theme=prefs.getInt("widget_theme",0);
+            int[] themes={R.drawable.widget_card_bg,R.drawable.widget_sunset,R.drawable.widget_ocean};
+            v.setImageViewResource(R.id.card_background,themes[Math.max(0,Math.min(2,theme))]);
+            v.setInt(R.id.card_background,"setImageAlpha",Math.max(0,Math.min(255,opacity*255/100)));
+            v.setTextColor(R.id.card_status,accent);v.setTextColor(R.id.card_timer,accent);
+            v.setTextColor(R.id.card_time,accent);
+            int titleColor=prefs.getBoolean("widget_color_title",false)?accent:0xfff3f5ff;
+            v.setTextColor(R.id.card_title,titleColor);
+            v.setProgressBar(R.id.card_progress,1000,0,false);
+            int[] titles={R.id.up_title1,R.id.up_title2,R.id.up_title3};
+            int[] details={R.id.up_detail1,R.id.up_detail2,R.id.up_detail3};
+            int[] containers={R.id.up_row1,R.id.up_row2,R.id.up_row3};
+            for(int i=0;i<3;i++){int j=pos+i+1;v.setViewVisibility(containers[i],j<a.size()?0:8);if(j<a.size()){
+             Slot upcoming=a.get(j);Store.Lesson ul=upcoming.lesson;
+             v.setTextViewText(titles[i],ul.name);v.setTextColor(titles[i],titleColor);
+             String prefix=upcoming.start.toLocalDate().equals(now.toLocalDate())?"":DAYS[ul.day-1]+" ";
+             v.setTextViewText(details[i],prefix+Store.time(ul.start)+"–"+Store.time(ul.end)+(ul.room.isEmpty()?"":" · "+ul.room));
+            }}
+            v.setViewVisibility(R.id.upcoming,a.size()>pos+1?0:8);''')
+          s=s.replace('v.setViewVisibility(R.id.card_timer,8);return v;','v.setViewVisibility(R.id.card_timer,8);v.setViewVisibility(R.id.card_time,8);v.setViewVisibility(R.id.card_progress,8);return v;')
+          s=s.replace('v.setTextViewText(R.id.card_detail,date+"  ·  "+Store.time(l.start)+"–"+Store.time(l.end)+(l.room.isEmpty()?"":"  ·  каб. "+l.room));','''int number=1;for(Store.Lesson item:Store.load(c))if(item.day==l.day&&item.start<l.start)number++;
+            v.setTextViewText(R.id.card_time,number+"-Й УРОК · "+Store.time(l.start)+"–"+Store.time(l.end));
+            v.setTextViewText(R.id.card_detail,(date.equals("Сегодня")?"":date+" · ")+(l.room.isEmpty()?"Кабинет не указан":"Кабинет "+l.room));
+            v.setViewVisibility(R.id.card_time,0);
+            v.setViewVisibility(R.id.card_progress,0);
+            long total=Math.max(1,Duration.between(s.start,s.end).toMillis());
+            long elapsed=Math.max(0,Duration.between(s.start,now).toMillis());
+            v.setProgressBar(R.id.card_progress,1000,active?(int)Math.min(1000,elapsed*1000/total):0,false);''')
+          s=s.replace('v.setTextViewText(R.id.widget_hint,a.size()>1?"Листай ↑↓  ·  "+a.size()+" карточки":"Ближайшие уроки");','')
+          s=s.replace('new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE','new Intent(c,MainActivity.class).putExtra("open_settings",true),PendingIntent.FLAG_IMMUTABLE')
+          # Refresh at most once per minute when active to keep visual progress and avoid excessive updates.
+          s=s.replace('alarm.setAndAllowWhileIdle(AlarmManager.RTC,boundary.toInstant().toEpochMilli()+350,pi);','long when=boundary.toInstant().toEpochMilli()+350; if(!now.isBefore(first.start))when=Math.min(when,now.toInstant().toEpochMilli()+60000);alarm.setAndAllowWhileIdle(AlarmManager.RTC,when,pi);')
+          # No reset on periodic updates, so users can keep browsing; explicit reset remains.
+          s=s.replace('v.setDisplayedChild(R.id.widget_stack,0);','')
+          s=s.replace('if(id!=-1)render(c,AppWidgetManager.getInstance(c),id);','if(id!=-1){render(c,AppWidgetManager.getInstance(c),id);RemoteViews reset=new RemoteViews(c.getPackageName(),R.layout.widget);reset.setDisplayedChild(R.id.widget_stack,0);AppWidgetManager.getInstance(c).partiallyUpdateAppWidget(id,reset);}')
+          assert 'R.id.card_background' in s and 'R.id.up_row3' in s
+          p.write_text(s)
+          p=base/"java/com/nextlesson/app/MainActivity.java";s=p.read_text()
+          s=s.replace("super.onCreate(b);render();","super.onCreate(b);settings=getIntent().getBooleanExtra(\"open_settings\",false);render();")
+          s=s.replace('body.addView(row);space(body,24);','''body.addView(row);space(body,20);
+           body.addView(text("Оформление виджета",20,fg,true));space(body,8);
+           body.addView(text("Фон",14,muted,false));space(body,6);
+           LinearLayout themes=new LinearLayout(this);String[] labels={"Ночь","Закат","Океан"};int[] shades={0xff25334c,0xff844969,0xff226775};
+           for(int i=0;i<3;i++){final int style=i;TextView t=action(labels[i],()->{getSharedPreferences("data",0).edit().putInt("widget_theme",style).apply();LessonWidget.refresh(this);render();});t.setBackground(shape(shades[i],14));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(45),1);lp.setMargins(dp(3),0,dp(3),0);themes.addView(t,lp);}body.addView(themes);space(body,12);
+           TextView opacityLabel=text("Прозрачность фона: "+getSharedPreferences("data",0).getInt("widget_opacity",95)+"%",14,muted,false);body.addView(opacityLabel);
+           SeekBar opacity=new SeekBar(this);opacity.setMax(100);opacity.setProgress(getSharedPreferences("data",0).getInt("widget_opacity",95));body.addView(opacity);
+           opacity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int value,boolean fromUser){opacityLabel.setText("Непрозрачность фона: "+value+"%");}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){getSharedPreferences("data",0).edit().putInt("widget_opacity",b.getProgress()).apply();LessonWidget.refresh(MainActivity.this);}});
+           Switch coloredTitle=new Switch(this);coloredTitle.setText("Цветные названия уроков");coloredTitle.setTextColor(fg);coloredTitle.setChecked(getSharedPreferences("data",0).getBoolean("widget_color_title",false));coloredTitle.setOnCheckedChangeListener((button,checked)->{getSharedPreferences("data",0).edit().putBoolean("widget_color_title",checked).apply();LessonWidget.refresh(this);});body.addView(coloredTitle);space(body,24);''')
+          assert "widget_opacity" in s
+          p.write_text(s)
+          PY
+          cat > project/app/src/main/res/layout/widget.xml <<'VIDEO_WIDGET'
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+           <StackView android:id="@+id/widget_stack" android:layout_width="match_parent" android:layout_height="match_parent" android:loopViews="false" android:animateFirstView="false"/>
+           <TextView android:id="@+id/widget_open" android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="top|end" android:layout_marginTop="7dp" android:layout_marginEnd="8dp" android:gravity="center" android:text="✎" android:textColor="#B9C8E4" android:textSize="19sp" android:background="@drawable/widget_pill" android:contentDescription="Настройки виджета"/>
+           <TextView android:id="@+id/widget_reset" android:layout_width="32dp" android:layout_height="28dp" android:layout_gravity="bottom|end" android:layout_marginEnd="9dp" android:layout_marginBottom="7dp" android:gravity="center" android:text="↺" android:textColor="#B9C8E4" android:textSize="17sp" android:background="@drawable/widget_pill" android:contentDescription="К текущему уроку"/>
+          </FrameLayout>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/layout/widget_card.xml <<'VIDEO_WIDGET'
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+           <ImageView android:id="@+id/card_background" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_card_bg" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+           <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingEnd="34dp">
+             <TextView android:id="@+id/card_status" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textColor="#71E4C0" android:textSize="10sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+             <Chronometer android:id="@+id/card_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_pill" android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:textColor="#71E4C0" android:textSize="11sp" android:maxLines="1"/>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
+             <LinearLayout android:layout_width="0dp" android:layout_weight="1.3" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingEnd="10dp">
+              <TextView android:id="@+id/card_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#71E4C0" android:textStyle="bold" android:textSize="10sp" android:background="@drawable/widget_pill" android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:maxLines="1" android:ellipsize="end"/>
+              <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="23sp" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:paddingTop="5dp" android:paddingBottom="4dp"/>
+              <ProgressBar android:id="@+id/card_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:progressDrawable="@drawable/widget_progress" android:max="1000"/>
+              <TextView android:id="@+id/card_detail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#E0E9FA" android:textSize="11sp" android:textStyle="bold" android:background="@drawable/widget_pill" android:paddingHorizontal="7dp" android:paddingVertical="3dp" android:layout_marginTop="5dp" android:maxLines="1" android:ellipsize="end"/>
+             </LinearLayout>
+             <LinearLayout android:id="@+id/upcoming" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="6dp" android:paddingEnd="17dp">
+              <LinearLayout android:id="@+id/up_row1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="3dp">
+          <TextView android:id="@+id/up_detail1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#A7B6CF" android:textSize="9sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+          <TextView android:id="@+id/up_title1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#E7ECFA" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+          </LinearLayout>
+          <LinearLayout android:id="@+id/up_row2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="3dp">
+          <TextView android:id="@+id/up_detail2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#A7B6CF" android:textSize="9sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+          <TextView android:id="@+id/up_title2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#E7ECFA" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+          </LinearLayout>
+          <LinearLayout android:id="@+id/up_row3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="3dp">
+          <TextView android:id="@+id/up_detail3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#A7B6CF" android:textSize="9sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+          <TextView android:id="@+id/up_title3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#E7ECFA" android:textSize="11sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+          </LinearLayout>
+             </LinearLayout>
+            </LinearLayout>
+           </LinearLayout>
+          </FrameLayout>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/drawable/widget_card_bg.xml <<'VIDEO_WIDGET'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:startColor="#1E2D45" android:endColor="#101522" android:angle="315"/><corners android:radius="23dp"/><stroke android:width="1dp" android:color="#394760"/></shape>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/drawable/widget_sunset.xml <<'VIDEO_WIDGET'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:startColor="#743D6C" android:endColor="#1A233D" android:angle="315"/><corners android:radius="23dp"/><stroke android:width="1dp" android:color="#805678"/></shape>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/drawable/widget_ocean.xml <<'VIDEO_WIDGET'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:startColor="#23647B" android:endColor="#102B43" android:angle="315"/><corners android:radius="23dp"/><stroke android:width="1dp" android:color="#477B8B"/></shape>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/drawable/widget_pill.xml <<'VIDEO_WIDGET'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#2DFFFFFF"/><corners android:radius="9dp"/></shape>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/drawable/widget_progress.xml <<'VIDEO_WIDGET'
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:id="@android:id/background"><shape><solid android:color="#36FFFFFF"/><corners android:radius="3dp"/></shape></item><item android:id="@android:id/progress"><clip><shape><gradient android:startColor="#6BD4FF" android:endColor="#A68BFA" android:angle="0"/><corners android:radius="3dp"/></shape></clip></item></layer-list>
+          VIDEO_WIDGET
+          cat > project/app/src/main/res/xml/widget_info.xml <<'VIDEO_WIDGET'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="130dp" android:minResizeWidth="220dp" android:minResizeHeight="120dp" android:targetCellWidth="4" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
+          VIDEO_WIDGET
       - name: Restore app signing key
         id: signing
         uses: actions/cache/restore@v4
@@ -467,4 +585,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.2 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.2" --notes "Листаемый виджет: ближайший урок и три следующих, время, кабинет, живой таймер, обновление на границах уроков. Импорт расписания и настройки сохранены. При переходе с 1.1 может потребоваться переустановка из-за новой подписи." --latest
+          gh release create v1.3 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.3" --notes "Виджет по видео: компактная панель, крупный текущий урок, таймер, прогресс, три ближайших занятия, оформление фона и текста, перелистывание. Импорт расписания сохранён." --latest
