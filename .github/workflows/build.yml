@@ -5,7 +5,7 @@ on:
       - '.github/workflows/build.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -145,6 +145,132 @@ jobs:
         uses: android-actions/setup-android@v4
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Apply NextLesson 1.1 improvements
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("project/app/build.gradle")
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 2; versionName '1.1'")
+          assert "versionCode 2" in s
+          p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
+          p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
+          p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
+          p=Path("project/app/src/main/AndroidManifest.xml");s=p.read_text();p.write_text(s.replace("<application ","<uses-permission android:name=\"android.permission.INTERNET\"/><application ",1))
+          p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
+          assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
+          s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.1",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
+          p.write_text(s)
+          PY
+          cat > project/app/src/main/java/com/nextlesson/app/Extras.java <<'JAVA'
+          package com.nextlesson.app;
+          import android.app.*;
+          import android.content.*;
+          import android.graphics.*;
+          import android.net.Uri;
+          import android.os.*;
+          import android.text.InputType;
+          import android.widget.*;
+          import com.googlecode.tesseract.android.TessBaseAPI;
+          import java.io.*;
+          import java.net.*;
+          import java.util.*;
+          import java.util.regex.*;
+          import org.json.*;
+          
+          final class Extras {
+           static final int PICK=743;
+           static final String RELEASES="https://github.com/bezdar3059-hash/NextLesson/releases/latest";
+           static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
+           static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
+           static void updates(MainActivity a){
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.1")
+              .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
+              .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
+              .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
+           }
+           static void token(MainActivity a){
+            EditText field=new EditText(a);field.setSingleLine(true);field.setHint("Токен только для чтения");field.setInputType(129);
+            new AlertDialog.Builder(a).setTitle("Проверка версии").setView(field)
+             .setNegativeButton("Отмена",null).setPositiveButton("Проверить",(d,w)->{
+              String key=field.getText().toString().trim();if(key.isEmpty())return;
+              new Thread(()->{try{
+                HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
+                String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
+                JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
+                boolean newer=major>1||(major==1&&minor>1);
+                a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
+              }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
+             }).show();
+           }
+           static void pick(MainActivity a){
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+            try{a.startActivityForResult(i,PICK);}catch(Exception e){Toast.makeText(a,"Галерея недоступна",1).show();}
+           }
+           static void copy(InputStream in,OutputStream out)throws IOException{byte[] b=new byte[32768];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
+           static void result(MainActivity a,Intent data){
+             if(data==null)return;ArrayList<Uri> uris=new ArrayList<>();if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}else if(data.getData()!=null)uris.add(data.getData());if(uris.isEmpty())return;
+             int chosenDay=a.day;ProgressDialog progress=new ProgressDialog(a);progress.setMessage("Распознаём расписание…");progress.setCancelable(false);progress.show();
+             new Thread(()->{StringBuilder result=new StringBuilder();TessBaseAPI tess=null;
+              try{
+               File dir=new File(a.getFilesDir(),"tesseract/tessdata");dir.mkdirs();
+               for(String lang:new String[]{"ukr","rus","eng"}){File model=new File(dir,lang+".traineddata");if(!model.exists()){File tmp=new File(dir,lang+".tmp");try(InputStream in=a.getAssets().open("tessdata/"+lang+".traineddata");OutputStream out=new FileOutputStream(tmp)){copy(in,out);}if(!tmp.renameTo(model))throw new IOException("model");}}
+               tess=new TessBaseAPI();if(!tess.init(dir.getParent(),"ukr+rus+eng"))throw new IOException("OCR init");
+               tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
+               for(Uri uri:uris){BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;try(InputStream in=a.getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opt);}int sample=1;while(Math.max(opt.outWidth,opt.outHeight)/sample>3000)sample*=2;opt.inJustDecodeBounds=false;opt.inSampleSize=sample;Bitmap bm;try(InputStream in=a.getContentResolver().openInputStream(uri)){bm=BitmapFactory.decodeStream(in,null,opt);}if(bm==null)continue;try{tess.setImage(bm);result.append(tess.getUTF8Text()).append("\n\n");}finally{tess.clear();bm.recycle();}}
+               String raw=result.toString();a.runOnUiThread(()->{progress.dismiss();review(a,raw,chosenDay);});
+              }catch(Exception|LinkageError ex){a.runOnUiThread(()->{progress.dismiss();new AlertDialog.Builder(a).setTitle("Не удалось распознать").setMessage("Можно вставить текст расписания вручную.").setPositiveButton("Вставить текст",(d,w)->review(a,"",chosenDay)).setNegativeButton("Закрыть",null).show();});}finally{if(tess!=null)tess.recycle();}
+             }).start();
+           }
+           static final String[] DAYS={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
+           static final Pattern TIMES=Pattern.compile("(?<!\\d)([0-2]?\\d)[:.]([0-5]\\d)\\s*[-–—−]\\s*([0-2]?\\d)[:.]([0-5]\\d)(?!\\d)");
+           static int dayFor(String line,int fallback){String s=line.toLowerCase(Locale.ROOT).trim();String[] names={"пн|понеділок|понедельник","вт|вівторок|вторник","ср|середа|среда","чт|четвер|четверг","пт|п’ятниця|п'ятниця|пятница|пятниця","сб|субота|суббота","нд|вс|неділя|воскресенье"};for(int i=0;i<7;i++)if(s.matches("^(?:"+names[i]+")(?=\\s|\\||:|$).*"))return i+1;return fallback;}
+           static ArrayList<Store.Lesson> parse(String raw,int chosen){
+             ArrayList<Store.Lesson> rows=new ArrayList<>();int day=chosen;
+             for(String line:raw.split("\\r?\\n")){day=dayFor(line,day);Matcher m=TIMES.matcher(line);if(!m.find())continue;int s=Integer.parseInt(m.group(1))*60+Integer.parseInt(m.group(2)),e=Integer.parseInt(m.group(3))*60+Integer.parseInt(m.group(4));if(Integer.parseInt(m.group(1))>23||Integer.parseInt(m.group(3))>23||e<=s)continue;
+              String before=line.substring(0,m.start()).replaceFirst("(?iu)^\\s*(?:пн|вт|ср|чт|пт|сб|вс|нд)\\s*[|:]*\\s*","").trim();
+              String after=line.substring(m.end()).replaceFirst("^\\s*[|:–—-]+\\s*","").trim();
+              String name=after.isEmpty()?before:after,room="";if(name.contains("|")){String[] p=name.split("\\|",2);name=p[0].trim();room=p[1].trim();}
+              if(name.isEmpty())name="Уточнить предмет";rows.add(new Store.Lesson(day,s,e,name,room));
+             }return rows;
+           }
+           static String format(ArrayList<Store.Lesson> rows){StringBuilder b=new StringBuilder();for(Store.Lesson l:rows)b.append(DAYS[l.day-1]).append(" | ").append(Store.time(l.start)).append("-").append(Store.time(l.end)).append(" | ").append(l.name).append(" | ").append(l.room).append("\n");return b.toString();}
+           static void review(MainActivity a,String raw,int day){
+            ArrayList<Store.Lesson> rows=parse(raw,day);LinearLayout box=a.column();a.pad(box,16);
+            box.addView(a.text("Проверь дни, предметы и время. Один урок в строке. Если время не распознано, добавь его вручную.",14,a.muted,false));
+            EditText input=new EditText(a);input.setTextSize(14);input.setGravity(48);input.setMinLines(6);input.setMaxLines(10);input.setHint("Пн | 08:00-08:45 | Математика | 12");input.setText(rows.isEmpty()?raw:format(rows));box.addView(input);
+            if(!raw.isEmpty()){box.addView(a.action("Посмотреть весь распознанный текст",()->new AlertDialog.Builder(a).setTitle("Исходный текст").setMessage(raw).setPositiveButton("Закрыть",null).show()));}
+            AlertDialog d=new AlertDialog.Builder(a).setTitle("Проверка импорта").setView(box).setNegativeButton("Отмена",null).setPositiveButton("Проверить и сохранить",null).create();d.setOnShowListener(x->d.getButton(-1).setOnClickListener(v->{
+              ArrayList<Store.Lesson> imported=parse(input.getText().toString(),day);if(imported.isEmpty()){input.setError("Нужна хотя бы одна строка с временем");return;}ArrayList<Store.Lesson> all=Store.load(a);int duplicates=0;for(Store.Lesson l:imported){boolean conflict=false;for(Store.Lesson existing:all)if(existing.day==l.day&&existing.start<l.end&&l.start<existing.end){conflict=true;break;}if(conflict)duplicates++;else all.add(l);}
+              int added=imported.size()-duplicates;new AlertDialog.Builder(a).setTitle("Сохранить "+added+" уроков?").setMessage("Пересекающиеся с расписанием строки пропущены: "+duplicates+". Старые уроки не удаляются.").setNegativeButton("Назад",null).setPositiveButton("Сохранить",(q,w)->{Store.save(a,all);d.dismiss();a.render();}).show();
+            }));d.show();
+           }
+           static void exportText(MainActivity a){
+             String s=format(Store.load(a));((android.content.ClipboardManager)a.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("NextLesson",s));Toast.makeText(a,"Расписание скопировано",1).show();
+           }
+          }
+          JAVA
+          mkdir -p project/app/src/main/assets/tessdata
+          for lang in ukr rus eng; do
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$lang.traineddata" -o "project/app/src/main/assets/tessdata/$lang.traineddata"
+          done
+      - name: Restore app signing key
+        id: signing
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nextlesson-private-signing-v1
+      - name: Guard signing continuity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ] && gh release view --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Signing key missing; refusing to publish incompatible update."
+            exit 1
+          fi
       - name: Build APK
         working-directory: project
         run: gradle --no-daemon assembleDebug
@@ -155,4 +281,9 @@ jobs:
           name: NextLesson-APK
           path: NextLesson.apk
           if-no-files-found: error
-          
+      - name: Publish private release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create v1.1 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.1" --notes "Импорт скриншотов (украинский, русский, английский), проверка импорта, резервная копия текстом и проверка обновлений." --latest
