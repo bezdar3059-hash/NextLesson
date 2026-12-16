@@ -151,8 +151,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 8; versionName '1.7'")
-          assert "versionCode 8" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 9; versionName '1.8'")
+          assert "versionCode 9" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.7",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.8",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.7")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.8")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>7);
+                boolean newer=major>1||(major==1&&minor>8);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -892,6 +892,104 @@ jobs:
           cat > project/app/src/main/res/xml/widget_info.xml <<'FIXED_WIDGET'
           <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="145dp" android:minResizeWidth="240dp" android:minResizeHeight="125dp" android:targetCellWidth="4" android:targetCellHeight="2" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
           FIXED_WIDGET
+      - name: Bundle Rb-61 schedule and simplify appearance
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          base=Path("project/app/src/main/java/com/nextlesson/app")
+          p=base/"Store.java";s=p.read_text()
+          old='static ArrayList<Lesson> load(Context c){'
+          assert old in s
+          s=s.replace(old,old+'if(!c.getSharedPreferences("data",0).contains("lessons"))return Preset.lessons(c.getSharedPreferences("data",0).getString("preset_group","A"));',1)
+          s=s.replace('return c.getSharedPreferences("data",0).getInt("accent",0xff71e4c0);','return 0xff71e4c0;')
+          p.write_text(s)
+          p=base/"LessonWidget.java";s=p.read_text()
+          a=s.index('static int titleColor(Context c){');b=s.index('\n',a)
+          s=s[:a]+'static int titleColor(Context c){return 0xfff3f5ff;}'+s[b:]
+          s=s.replace('backgrounds[Math.max(0,Math.min(2,p.getInt("widget_theme",0)))]','R.drawable.widget_card_bg')
+          p.write_text(s)
+          p=base/"MainActivity.java";s=p.read_text()
+          a=s.index('body.addView(text("Цвет оформления",20,fg,true));');b=s.index(' android.content.SharedPreferences wp=',a)
+          s=s[:a]+'''body.addView(text("Расписание Рб-61",20,fg,true));space(body,8);
+           body.addView(action("Подгруппа А / Б",()->Preset.choose(this,false)));space(body,8);
+           body.addView(action("Восстановить стандартное расписание",()->Preset.restore(this)));space(body,24);
+           body.addView(text("Прозрачность виджета",20,fg,true));space(body,12);
+          '''+s[b:]
+          a=s.index('body.addView(text("Цвет текста",14,muted,false));');b=s.index('space(body,24);',s.index('body.addView(action("Белый текст"',a))+len('space(body,24);')
+          s=s[:a]+'space(body,24);'+s[b:]
+          s=s.replace('bgIds[Math.max(0,Math.min(2,wp.getInt("widget_theme",0)))]','R.drawable.widget_card_bg')
+          s=s.replace('wp.getInt("widget_text_color",0xfff3f5ff)','0xfff3f5ff')
+          # Insert first-start selection into onCreate only, preserving existing view initialization.
+          a=s.index('public void onCreate(Bundle b){');b=s.index('render();',a)+len('render();')
+          s=s[:b]+'Preset.firstRun(this);'+s[b:]
+          assert 'Цвет оформления' not in s and 'Цвет текста' not in s and 'Прозрачность фона' in s
+          p.write_text(s)
+          PY
+          cat > project/app/src/main/java/com/nextlesson/app/Preset.java <<'PRESET'
+          package com.nextlesson.app;
+          import android.app.*;
+          import android.content.*;
+          import java.util.*;
+          final class Preset {
+           static ArrayList<Store.Lesson> lessons(String group){
+            ArrayList<Store.Lesson> a=new ArrayList<>();
+            a.add(new Store.Lesson(1,480,525,"Охорона праці","406"));
+            a.add(new Store.Lesson(1,530,575,"Біологія і екологія","405"));
+            a.add(new Store.Lesson(1,580,625,"Фізика і астрономія","301"));
+            a.add(new Store.Lesson(1,630,675,"Українська мова","401/406"));
+            a.add(new Store.Lesson(1,680,725,"Математика","402"));
+            a.add(new Store.Lesson(1,750,795,"Фізична культура",""));
+            a.add(new Store.Lesson(1,800,845,"Українська література","401"));
+            a.add(new Store.Lesson(2,480,525,"Математика","402"));
+            a.add(new Store.Lesson(2,530,575,"Електротехніка","406"));
+            a.add(new Store.Lesson(2,580,625,"Радіоелектроніка та основи телебачення","205"));
+            a.add(new Store.Lesson(2,630,675,"Іноземна мова","101/406"));
+            a.add(new Store.Lesson(2,680,725,"Громадянська освіта","403"));
+            a.add(new Store.Lesson(2,750,795,"Фізична культура",""));
+            a.add(new Store.Lesson(2,800,845,"Фізика і астрономія","301"));
+            a.add(new Store.Lesson(4,480,525,"Електротехніка","406"));
+            a.add(new Store.Lesson(4,530,575,"Географія","405"));
+            a.add(new Store.Lesson(4,580,625,"Історія України","403"));
+            a.add(new Store.Lesson(4,630,675,"Радіоелектроніка та основи телебачення","205"));
+            a.add(new Store.Lesson(4,680,725,"Українська мова","401/406"));
+            a.add(new Store.Lesson(4,750,795,"Хімія","405"));
+            a.add(new Store.Lesson(4,800,845,"Іноземна мова","101/406"));
+            a.add(new Store.Lesson(5,480,525,"Технологія обслуговування та ремонту РТА","25"));
+            a.add(new Store.Lesson(5,530,575,"Технологія обслуговування та ремонту РТА","25"));
+            a.add(new Store.Lesson(5,580,625,"Фізична культура",""));
+            a.add(new Store.Lesson(5,630,675,"Громадянська освіта","403"));
+            a.add(new Store.Lesson(5,680,725,"Математика","402"));
+            a.add(new Store.Lesson(5,750,795,"Технологія обслуговування та ремонту РТА","25"));
+            a.add(new Store.Lesson(5,800,845,"Фізика і астрономія","301"));
+            int[][] times={{480,525},{530,575},{580,625},{630,675},{680,725},{750,795},{800,845},{850,895},{900,945},{950,995},{1000,1045},{1050,1095}};
+            int start=group.equals("B")?6:0;
+            for(int i=start;i<start+6;i++)a.add(new Store.Lesson(3,times[i][0],times[i][1],"Виробниче навчання","25"));
+            a.sort(Comparator.comparingInt((Store.Lesson l)->l.day).thenComparingInt(l->l.start));
+            return a;
+           }
+           static void firstRun(MainActivity a){
+            android.content.SharedPreferences p=a.getSharedPreferences("data",0);
+            if(p.contains("lessons")||p.getBoolean("preset_chosen",false))return;
+            choose(a,true);
+           }
+           static void choose(MainActivity a,boolean first){
+            android.content.SharedPreferences p=a.getSharedPreferences("data",0);
+            String[] options={"Группа А · среда 08:00–13:15","Группа Б · среда 13:20–18:15"};
+            new AlertDialog.Builder(a).setTitle("Расписание Рб-61").setMessage(first?"Выбери подгруппу. Все предметы уже добавлены.":"При смене подгруппы заменится только расписание среды. Остальные дни сохранятся.")
+             .setItems(options,(d,i)->{
+              String group=i==0?"A":"B";ArrayList<Store.Lesson> all;
+              if(first||!p.contains("lessons"))all=lessons(group);
+              else{all=Store.load(a);all.removeIf(l->l.day==3);for(Store.Lesson l:lessons(group))if(l.day==3)all.add(l);}
+              p.edit().putString("preset_group",group).putBoolean("preset_chosen",true).apply();Store.save(a,all);a.render();
+             }).setNegativeButton("Отмена",null).show();
+           }
+           static void restore(MainActivity a){
+            android.content.SharedPreferences p=a.getSharedPreferences("data",0);
+            new AlertDialog.Builder(a).setTitle("Восстановить расписание Рб-61?").setMessage("Это заменит все уроки стандартным расписанием выбранной подгруппы.").setNegativeButton("Отмена",null).setPositiveButton("Восстановить",(d,w)->{Store.save(a,lessons(p.getString("preset_group","A")));a.render();}).show();
+           }
+          }
+          PRESET
       - name: Restore app signing key
         id: signing
         uses: actions/cache/restore@v4
@@ -936,4 +1034,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.7 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.7" --notes "Короткие названия предметов в виджете, выровненное время, прокрутка только оставшихся занятий сегодняшнего дня, обновление после полуночи. Настройки и полное расписание сохранены." --latest
+          gh release create v1.8 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.8" --notes "Встроенное расписание Рб-61: 34 урока, выбор подгруппы А или Б, время и кабинеты. В оформлении только прозрачность фона. Сохранены импорт, редактирование и обновления. Существующее расписание не заменяется автоматически." --latest
