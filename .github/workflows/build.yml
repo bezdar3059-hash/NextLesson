@@ -141,6 +141,8 @@ jobs:
           NEXTLESSON_SOURCE
           base64 -d project.b64 > project.zip
           unzip -q project.zip -d project
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v4
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK
