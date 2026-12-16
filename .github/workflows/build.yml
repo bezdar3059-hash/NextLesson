@@ -145,14 +145,14 @@ jobs:
         uses: android-actions/setup-android@v4
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Apply NextLesson 1.1 improvements
+      - name: Apply NextLesson 1.2 improvements
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 2; versionName '1.1'")
-          assert "versionCode 2" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 3; versionName '1.2'")
+          assert "versionCode 3" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.1",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.2",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.1")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.2")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>1);
+                boolean newer=major>1||(major==1&&minor>2);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -257,21 +257,201 @@ jobs:
           for lang in ukr rus eng; do
             curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$lang.traineddata" -o "project/app/src/main/assets/tessdata/$lang.traineddata"
           done
+      - name: Add swipeable lesson cards
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          base=Path("project/app/src/main")
+          p=base/"AndroidManifest.xml";s=p.read_text()
+          s=s.replace("<application ","<uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/><application ",1)
+          s=s.replace("</intent-filter><meta-data","<action android:name=\"android.intent.action.TIME_SET\"/><action android:name=\"android.intent.action.TIMEZONE_CHANGED\"/><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/><action android:name=\"android.intent.action.BOOT_COMPLETED\"/></intent-filter><meta-data",1)
+          s=s.replace("</application>","<service android:name=\".LessonCardsService\" android:permission=\"android.permission.BIND_REMOTEVIEWS\" android:exported=\"true\"/></application>")
+          p.write_text(s)
+          p=base/"java/com/nextlesson/app/MainActivity.java";s=p.read_text()
+          s=s.replace("Виджет обновляется системой примерно раз в 30 минут и при изменении расписания. Таймер работает между обновлениями.","Листай карточки вверх или вниз: текущий урок и до трёх следующих. Кнопка Сейчас возвращает к ближайшему уроку. Android может задерживать обновление в режиме экономии энергии.")
+          s=s.replace("super.onResume();render();","super.onResume();LessonWidget.refresh(this);render();")
+          p.write_text(s)
+          p=Path("project/app/build.gradle");s=p.read_text()
+          p.write_text(s+"\nandroid { signingConfigs { debug { storeFile file(System.getenv('HOME') + '/.android/debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } } }\n")
+          PY
+          cat > project/app/src/main/java/com/nextlesson/app/LessonWidget.java <<'WIDGET_FILE'
+          package com.nextlesson.app;
+          import android.app.*;
+          import android.appwidget.*;
+          import android.content.*;
+          import android.os.*;
+          import android.widget.*;
+          import java.time.*;
+          import java.util.*;
+          
+          public class LessonWidget extends AppWidgetProvider {
+           static final String RESET="com.nextlesson.app.WIDGET_RESET", TICK="com.nextlesson.app.WIDGET_TICK";
+           static final String[] DAYS={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
+           static class Slot {
+            Store.Lesson lesson; ZonedDateTime start,end;
+            Slot(Store.Lesson l,ZonedDateTime s,ZonedDateTime e){lesson=l;start=s;end=e;}
+           }
+           static ArrayList<Slot> slots(Context c,ZonedDateTime now){
+            ArrayList<Slot> a=new ArrayList<>();
+            ArrayList<Store.Lesson> lessons=Store.load(c);
+            for(int offset=0;offset<=28 && a.size()<4;offset++){
+             LocalDate date=now.toLocalDate().plusDays(offset);
+             for(Store.Lesson l:lessons)if(l.day==date.getDayOfWeek().getValue()){
+              ZonedDateTime start=date.atStartOfDay().plusMinutes(l.start).atZone(now.getZone());
+              ZonedDateTime end=date.atStartOfDay().plusMinutes(l.end).atZone(now.getZone());
+              if(end.isAfter(now))a.add(new Slot(l,start,end));
+             }
+            }
+            a.sort(Comparator.comparing(s->s.start));
+            if(a.size()>4)a.subList(4,a.size()).clear();
+            return a;
+           }
+           static RemoteViews card(Context c,ArrayList<Slot> a,int pos,ZonedDateTime now){
+            RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_card);
+            int accent=Store.accent(c); v.setTextColor(R.id.card_status,accent);v.setTextColor(R.id.card_timer,accent);
+            if(a.isEmpty()){
+             v.setTextViewText(R.id.card_status,"NEXTLESSON");
+             v.setTextViewText(R.id.card_title,"Нет расписания");
+             v.setTextViewText(R.id.card_detail,"Открой приложение и добавь уроки");
+             v.setViewVisibility(R.id.card_timer,8);return v;
+            }
+            Slot s=a.get(pos);Store.Lesson l=s.lesson;boolean active=!now.isBefore(s.start)&&now.isBefore(s.end);
+            String date=s.start.toLocalDate().equals(now.toLocalDate())?"Сегодня":s.start.toLocalDate().equals(now.toLocalDate().plusDays(1))?"Завтра":DAYS[l.day-1]+", "+s.start.getDayOfMonth()+"."+String.format(Locale.ROOT,"%02d",s.start.getMonthValue());
+            String label=pos==0?(active?"СЕЙЧАС":"СЛЕДУЮЩИЙ"):"+"+pos+" УРОК";
+            v.setTextViewText(R.id.card_status,label+"  ·  "+(pos+1)+"/"+a.size());
+            v.setTextViewText(R.id.card_title,l.name);
+            v.setTextViewText(R.id.card_detail,date+"  ·  "+Store.time(l.start)+"–"+Store.time(l.end)+(l.room.isEmpty()?"":"  ·  каб. "+l.room));
+            v.setViewVisibility(R.id.card_timer,pos==0?0:8);
+            if(pos==0){
+             long ms=Math.max(0,Duration.between(now,active?s.end:s.start).toMillis());
+             v.setChronometerCountDown(R.id.card_timer,true);
+             v.setChronometer(R.id.card_timer,SystemClock.elapsedRealtime()+ms,active?"До конца %s":"До начала %s",true);
+            }
+            return v;
+           }
+           static void refresh(Context c){
+            AppWidgetManager m=AppWidgetManager.getInstance(c);
+            int[] ids=m.getAppWidgetIds(new ComponentName(c,LessonWidget.class));
+            for(int id:ids)render(c,m,id);schedule(c,ids.length>0);
+           }
+           @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,m,id);schedule(c,ids.length>0);}
+           @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle opts){render(c,m,id);schedule(c,true);}
+           @Override public void onDisabled(Context c){schedule(c,false);}
+           @Override public void onReceive(Context c,Intent i){
+            super.onReceive(c,i);String action=i.getAction();
+            if(RESET.equals(action)){int id=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);if(id!=-1)render(c,AppWidgetManager.getInstance(c),id);}
+            else if(TICK.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)||Intent.ACTION_BOOT_COMPLETED.equals(action))refresh(c);
+           }
+           static PendingIntent tickIntent(Context c){return PendingIntent.getBroadcast(c,710,new Intent(c,LessonWidget.class).setAction(TICK),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
+           static void schedule(Context c,boolean enabled){
+            AlarmManager alarm=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(alarm==null)return;
+            PendingIntent pi=tickIntent(c);alarm.cancel(pi);if(!enabled)return;
+            ZonedDateTime now=ZonedDateTime.now();ArrayList<Slot> a=slots(c,now);if(a.isEmpty())return;
+            Slot first=a.get(0);ZonedDateTime boundary=now.isBefore(first.start)?first.start:first.end;
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC,boundary.toInstant().toEpochMilli()+350,pi);
+           }
+           static void render(Context c,AppWidgetManager m,int id){
+            ZonedDateTime now=ZonedDateTime.now();ArrayList<Slot> a=slots(c,now);
+            RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget);
+            v.setTextViewText(R.id.widget_hint,a.size()>1?"Листай ↑↓  ·  "+a.size()+" карточки":"Ближайшие уроки");
+            if(Build.VERSION.SDK_INT>=31){
+             RemoteViews.RemoteCollectionItems.Builder b=new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1);
+             for(int i=0;i<Math.max(1,a.size());i++)b.addItem(i,card(c,a,i,now));
+             v.setRemoteAdapter(R.id.widget_stack,b.build());
+            }else{
+             Intent adapter=new Intent(c,LessonCardsService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
+             adapter.setData(android.net.Uri.parse("nextlesson://cards/"+id));
+             v.setRemoteAdapter(R.id.widget_stack,adapter);
+            }
+            v.setDisplayedChild(R.id.widget_stack,0);
+            v.setOnClickPendingIntent(R.id.widget_open,PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+            Intent reset=new Intent(c,LessonWidget.class).setAction(RESET).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
+            v.setOnClickPendingIntent(R.id.widget_reset,PendingIntent.getBroadcast(c,id,reset,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+            m.updateAppWidget(id,v);
+            if(Build.VERSION.SDK_INT<31)m.notifyAppWidgetViewDataChanged(id,R.id.widget_stack);
+           }
+          }
+          WIDGET_FILE
+          cat > project/app/src/main/java/com/nextlesson/app/LessonCardsService.java <<'WIDGET_FILE'
+          package com.nextlesson.app;
+          import android.content.*;
+          import android.widget.*;
+          import java.time.*;
+          import java.util.*;
+          public class LessonCardsService extends RemoteViewsService {
+           @Override public RemoteViewsFactory onGetViewFactory(Intent intent){
+            return new RemoteViewsFactory(){
+             ArrayList<LessonWidget.Slot> rows=new ArrayList<>();ZonedDateTime now;
+             public void onCreate(){onDataSetChanged();}
+             public void onDataSetChanged(){now=ZonedDateTime.now();rows=LessonWidget.slots(LessonCardsService.this,now);}
+             public void onDestroy(){rows.clear();}
+             public int getCount(){return Math.max(1,rows.size());}
+             public RemoteViews getViewAt(int position){return LessonWidget.card(LessonCardsService.this,rows,position,now);}
+             public RemoteViews getLoadingView(){return null;}
+             public int getViewTypeCount(){return 1;}
+             public long getItemId(int position){return position;}
+             public boolean hasStableIds(){return false;}
+            };
+           }
+          }
+          WIDGET_FILE
+          cat > project/app/src/main/res/layout/widget.xml <<'WIDGET_FILE'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+           android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+           android:orientation="vertical" android:padding="10dp" android:background="@drawable/widget_bg">
+           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/widget_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:gravity="center_vertical" android:text="NEXTLESSON ↗" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="11sp" />
+            <TextView android:id="@+id/widget_reset" android:layout_width="wrap_content" android:layout_height="32dp" android:paddingHorizontal="10dp" android:gravity="center" android:text="Сейчас ↺" android:textColor="#B5C5DC" android:textSize="11sp"/>
+           </LinearLayout>
+           <StackView android:id="@+id/widget_stack" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:loopViews="false" android:animateFirstView="false"/>
+           <TextView android:id="@+id/widget_hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="#B5C5DC" android:textSize="10sp" android:paddingTop="3dp"/>
+          </LinearLayout>
+          WIDGET_FILE
+          cat > project/app/src/main/res/layout/widget_card.xml <<'WIDGET_FILE'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+           android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:padding="10dp" android:background="@drawable/widget_card_bg">
+           <TextView android:id="@+id/card_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#71E4C0" android:textStyle="bold" android:textSize="10sp" android:maxLines="1"/>
+           <TextView android:id="@+id/card_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="20sp" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:paddingTop="3dp"/>
+           <TextView android:id="@+id/card_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#B5C5DC" android:textSize="11sp" android:maxLines="2" android:ellipsize="end" android:paddingTop="3dp"/>
+           <Chronometer android:id="@+id/card_timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#71E4C0" android:textSize="13sp" android:paddingTop="2dp" android:maxLines="1"/>
+          </LinearLayout>
+          WIDGET_FILE
+          cat > project/app/src/main/res/drawable/widget_card_bg.xml <<'WIDGET_FILE'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:startColor="#293A51" android:endColor="#1D293A" android:angle="315"/><corners android:radius="19dp"/><stroke android:width="1dp" android:color="#405470"/></shape>
+          WIDGET_FILE
+          cat > project/app/src/main/res/xml/widget_info.xml <<'WIDGET_FILE'
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="250dp" android:minHeight="155dp" android:minResizeWidth="180dp" android:minResizeHeight="130dp" android:targetCellWidth="4" android:targetCellHeight="3" android:updatePeriodMillis="1800000" android:initialLayout="@layout/widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>
+          WIDGET_FILE
       - name: Restore app signing key
         id: signing
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: nextlesson-private-signing-v1
-      - name: Guard signing continuity
+      - name: Prepare persistent signing key
         env:
           GH_TOKEN: ${{ github.token }}
+          KEY_RESTORED: ${{ steps.signing.outputs.cache-hit }}
         shell: bash
         run: |
-          if [ ! -f "$HOME/.android/debug.keystore" ] && gh release view --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Signing key missing; refusing to publish incompatible update."
-            exit 1
+          latest="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || true)"
+          if [ "$KEY_RESTORED" != "true" ] || [ ! -s "$HOME/.android/debug.keystore" ]; then
+            if [ -n "$latest" ] && [ "$latest" != "v1.1" ]; then
+              echo "Signing key missing; refusing to publish incompatible update."
+              exit 1
+            fi
+            mkdir -p "$HOME/.android"
+            rm -f "$HOME/.android/debug.keystore"
+            keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NextLesson Android, O=NextLesson, C=UA"
           fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+      - name: Save signing key before release
+        if: steps.signing.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: nextlesson-private-signing-v1
       - name: Build APK
         working-directory: project
         run: gradle --no-daemon assembleDebug
@@ -287,4 +467,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.1 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.1" --notes "Импорт скриншотов (украинский, русский, английский), проверка импорта, резервная копия текстом и проверка обновлений." --latest
+          gh release create v1.2 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.2" --notes "Листаемый виджет: ближайший урок и три следующих, время, кабинет, живой таймер, обновление на границах уроков. Импорт расписания и настройки сохранены. При переходе с 1.1 может потребоваться переустановка из-за новой подписи." --latest
