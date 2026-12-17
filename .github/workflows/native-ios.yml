@@ -1,0 +1,399 @@
+name: Build native NextLesson IPA
+on:
+  push:
+    paths:
+      - '.github/workflows/native-ios.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Generate native app and WidgetKit extension
+        shell: bash
+        run: |
+          mkdir -p native/{App,Widget,Shared}
+          cat > native/Shared/Schedule.swift <<'NEXTLESSON_FILE'
+          import Foundation
+          import SwiftUI
+          
+          enum GroupChoice: String, CaseIterable, Identifiable {
+              case A, B
+              var id: String { rawValue }
+          }
+          struct Lesson: Identifiable, Hashable {
+              let day: Int
+              let start: Int
+              let end: Int
+              let name: String
+              let room: String
+              var isBreak = false
+              var id: String { "\(day)-\(start)-\(isBreak)" }
+              var shortName: String {
+                  let map = ["Біологія і екологія":"Біологія","Фізика і астрономія":"Фізика","Українська мова":"Укр. мова","Українська література":"Укр. літ.","Радіоелектроніка та основи телебачення":"Радіоел.","Іноземна мова":"Іноз. мова","Громадянська освіта":"Громад. осв.","Фізична культура":"Фізкультура","Історія України":"Іст. України","Електротехніка":"Електротех.","Технологія обслуговування та ремонту РТА":"ТО та РТА","Виробниче навчання":"Виробн. навч."]
+                  return map[name] ?? name
+              }
+              var range: String { "\(Schedule.clock(start))–\(Schedule.clock(end))" }
+          }
+          enum Schedule {
+              static let standard: [Lesson] = [
+                  Lesson(day: 1, start: 480, end: 525, name: "Охорона праці", room: "406"),
+                  Lesson(day: 1, start: 530, end: 575, name: "Біологія і екологія", room: "405"),
+                  Lesson(day: 1, start: 580, end: 625, name: "Фізика і астрономія", room: "301"),
+                  Lesson(day: 1, start: 630, end: 675, name: "Українська мова", room: "401/406"),
+                  Lesson(day: 1, start: 680, end: 725, name: "Математика", room: "402"),
+                  Lesson(day: 1, start: 750, end: 795, name: "Фізична культура", room: ""),
+                  Lesson(day: 1, start: 800, end: 845, name: "Українська література", room: "401"),
+                  Lesson(day: 2, start: 480, end: 525, name: "Математика", room: "402"),
+                  Lesson(day: 2, start: 530, end: 575, name: "Електротехніка", room: "406"),
+                  Lesson(day: 2, start: 580, end: 625, name: "Радіоелектроніка та основи телебачення", room: "205"),
+                  Lesson(day: 2, start: 630, end: 675, name: "Іноземна мова", room: "101/406"),
+                  Lesson(day: 2, start: 680, end: 725, name: "Громадянська освіта", room: "403"),
+                  Lesson(day: 2, start: 750, end: 795, name: "Фізична культура", room: ""),
+                  Lesson(day: 2, start: 800, end: 845, name: "Фізика і астрономія", room: "301"),
+                  Lesson(day: 4, start: 480, end: 525, name: "Електротехніка", room: "406"),
+                  Lesson(day: 4, start: 530, end: 575, name: "Географія", room: "405"),
+                  Lesson(day: 4, start: 580, end: 625, name: "Історія України", room: "403"),
+                  Lesson(day: 4, start: 630, end: 675, name: "Радіоелектроніка та основи телебачення", room: "205"),
+                  Lesson(day: 4, start: 680, end: 725, name: "Українська мова", room: "401/406"),
+                  Lesson(day: 4, start: 750, end: 795, name: "Хімія", room: "405"),
+                  Lesson(day: 4, start: 800, end: 845, name: "Іноземна мова", room: "101/406"),
+                  Lesson(day: 5, start: 480, end: 525, name: "Технологія обслуговування та ремонту РТА", room: "25"),
+                  Lesson(day: 5, start: 530, end: 575, name: "Технологія обслуговування та ремонту РТА", room: "25"),
+                  Lesson(day: 5, start: 580, end: 625, name: "Фізична культура", room: ""),
+                  Lesson(day: 5, start: 630, end: 675, name: "Громадянська освіта", room: "403"),
+                  Lesson(day: 5, start: 680, end: 725, name: "Математика", room: "402"),
+                  Lesson(day: 5, start: 750, end: 795, name: "Технологія обслуговування та ремонту РТА", room: "25"),
+                  Lesson(day: 5, start: 800, end: 845, name: "Фізика і астрономія", room: "301"),
+              ]
+              static let times = [(480,525),(530,575),(580,625),(630,675),(680,725),(750,795),(800,845),(850,895),(900,945),(950,995),(1000,1045),(1050,1095)]
+              static func clock(_ value: Int) -> String { String(format: "%02d:%02d", value/60, value%60) }
+              static func at(_ date: Date, _ minutes: Int) -> Date {
+                  Calendar.current.date(bySettingHour: minutes/60, minute: minutes%60, second: 0, of: date) ?? date
+              }
+              static func day(_ date: Date, group: GroupChoice) -> [Lesson] {
+                  let weekday = (Calendar.current.component(.weekday, from: date)+5)%7+1
+                  let lessons: [Lesson]
+                  if weekday == 3 {
+                      let offset = group == .B ? 6 : 0
+                      lessons = times[offset..<(offset+6)].map { Lesson(day: 3, start: $0.0, end: $0.1, name: "Виробниче навчання", room: "25") }
+                  } else { lessons = standard.filter { $0.day == weekday } }
+                  var result: [Lesson] = []
+                  for lesson in lessons {
+                      if let previous = result.last, previous.end < lesson.start {
+                          result.append(Lesson(day: weekday,start: previous.end,end: lesson.start,name: "Перерва",room: "",isBreak: true))
+                      }
+                      result.append(lesson)
+                  }
+                  return result
+              }
+              static func remaining(_ date: Date, group: GroupChoice) -> [Lesson] {
+                  day(date, group: group).filter { at(date,$0.end) > date }
+              }
+          }
+          extension Color {
+              static let mintLesson = Color(red: 0.44, green: 0.89, blue: 0.75)
+              static let mutedLesson = Color(red: 0.72, green: 0.77, blue: 0.84)
+              static let lessonBackground = Color(red: 0.09, green: 0.13, blue: 0.20)
+          }
+          struct CurrentLessonView: View {
+              let lesson: Lesson?
+              let date: Date
+              let hasLessons: Bool
+              var body: some View {
+                  VStack(alignment: .leading, spacing: 3) {
+                      if let lesson {
+                          Text(lesson.isBreak ? "Перерва між уроками" : lesson.shortName)
+                              .font(.system(size: lesson.isBreak ? 16 : 20, weight: .bold))
+                              .foregroundStyle(lesson.isBreak ? Color.mintLesson : .white)
+                              .lineLimit(2).minimumScaleFactor(0.65)
+                          if date >= Schedule.at(date,lesson.start) {
+                              Text(lesson.isBreak ? "До уроку" : "До кінця уроку")
+                                  .font(.system(size: 10)).foregroundStyle(Color.mutedLesson)
+                              Text(timerInterval: Schedule.at(date,lesson.start)...Schedule.at(date,lesson.end), countsDown: true, showsHours: false)
+                                  .font(.system(size: 23, weight: .bold)).monospacedDigit()
+                                  .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.65)
+                          } else {
+                              Text("Початок о " + Schedule.clock(lesson.start))
+                                  .font(.system(size: 11)).foregroundStyle(Color.mutedLesson)
+                              Text(lesson.range).font(.system(size: 15,weight: .semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.65)
+                          }
+                          if !lesson.room.isEmpty {
+                              Text("Каб. " + lesson.room).font(.system(size: 10)).foregroundStyle(Color.mutedLesson).lineLimit(1).minimumScaleFactor(0.65)
+                          }
+                      } else {
+                          Text(hasLessons ? "Уроки завершено" : "Немає уроків")
+                              .font(.system(size: 18,weight: .bold)).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.65)
+                          Text(hasLessons ? "На сьогодні все" : "Сьогодні вихідний")
+                              .font(.system(size: 11)).foregroundStyle(Color.mutedLesson)
+                      }
+                  }.frame(maxWidth: .infinity, alignment: .leading)
+              }
+          }
+          struct UpcomingLessonView: View {
+              let lesson: Lesson
+              var body: some View {
+                  HStack(spacing: 3) {
+                      if lesson.isBreak {
+                          Text("Перерва - \(lesson.end-lesson.start) хв").font(.system(size: 11,weight: .semibold)).foregroundStyle(Color.mintLesson).lineLimit(1).minimumScaleFactor(0.7)
+                          Spacer(minLength: 0)
+                      } else {
+                          Text(lesson.shortName).font(.system(size: 12,weight: .semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+                          Spacer(minLength: 1)
+                          VStack(alignment: .trailing,spacing: 1) {
+                              Text(lesson.range).font(.system(size: 10)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                              if !lesson.room.isEmpty { Text("Каб. " + lesson.room).font(.system(size: 9)).lineLimit(1).minimumScaleFactor(0.7) }
+                          }.foregroundStyle(Color.mutedLesson).fixedSize(horizontal: true,vertical: false)
+                      }
+                  }
+              }
+          }
+          NEXTLESSON_FILE
+          cat > native/App/NextLessonApp.swift <<'NEXTLESSON_FILE'
+          import SwiftUI
+          import WidgetKit
+          
+          @main struct NextLessonApp: App {
+              var body: some Scene { WindowGroup { ContentView() } }
+          }
+          struct ContentView: View {
+              @AppStorage("group") private var group = "A"
+              @State private var showHelp = false
+              var choice: GroupChoice { GroupChoice(rawValue: group) ?? .A }
+              var body: some View {
+                  NavigationStack {
+                      TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                          let date = timeline.date
+                          let all = Schedule.day(date,group: choice)
+                          let rows = Schedule.remaining(date,group: choice)
+                          ScrollView {
+                              VStack(alignment: .leading,spacing: 16) {
+                                  Picker("Підгрупа",selection: $group) {
+                                      Text("Підгрупа А").tag("A")
+                                      Text("Підгрупа Б").tag("B")
+                                  }.pickerStyle(.segmented)
+                                  CurrentLessonView(lesson: rows.first,date: date,hasLessons: !all.isEmpty)
+                                      .padding(20).background(Color.lessonBackground,in: RoundedRectangle(cornerRadius: 20))
+                                  Text("Розклад на сьогодні").font(.headline)
+                                  ForEach(all) { lesson in
+                                      HStack {
+                                          VStack(alignment: .leading,spacing: 4) {
+                                              Text(lesson.isBreak ? "Перерва - \(lesson.end-lesson.start) хв" : lesson.name).font(.subheadline).foregroundStyle(lesson.isBreak ? Color.mintLesson : .primary)
+                                              if !lesson.room.isEmpty { Text("Каб. "+lesson.room).font(.caption).foregroundStyle(.secondary) }
+                                          }
+                                          Spacer()
+                                          Text(lesson.range).font(.caption).monospacedDigit().fixedSize()
+                                      }.padding(12).background(.thinMaterial,in: RoundedRectangle(cornerRadius: 12))
+                                          .opacity(Schedule.at(date,lesson.end) <= date ? 0.5 : 1)
+                                  }
+                                  if all.isEmpty { Text("Сьогодні вихідний").foregroundStyle(.secondary) }
+                                  Button("Як додати віджет") { showHelp = true }.buttonStyle(.borderedProminent)
+                              }.padding()
+                          }
+                      }
+                      .navigationTitle("Рб-61")
+                      .alert("Віджет NextLesson",isPresented: $showHelp) {
+                          Button("OK",role: .cancel) {}
+                      } message: {
+                          Text("Затисни головний екран, натисни +, обери NextLesson і середній розмір. У параметрах самого віджета вибери свою підгрупу. Налаштування віджета і застосунку незалежні.")
+                      }
+                  }
+              }
+          }
+          NEXTLESSON_FILE
+          cat > native/Widget/NextLessonWidget.swift <<'NEXTLESSON_FILE'
+          import WidgetKit
+          import SwiftUI
+          import AppIntents
+          
+          enum WidgetGroup: String, AppEnum {
+              case A, B
+              static var typeDisplayRepresentation: TypeDisplayRepresentation = "Підгрупа"
+              static var caseDisplayRepresentations: [WidgetGroup: DisplayRepresentation] = [.A: "Підгрупа А", .B: "Підгрупа Б"]
+          }
+          struct LessonIntent: WidgetConfigurationIntent {
+              static var title: LocalizedStringResource = "Розклад Рб-61"
+              static var description = IntentDescription("Обери підгрупу.")
+              @Parameter(title: "Підгрупа", default: .A) var group: WidgetGroup
+          }
+          struct LessonEntry: TimelineEntry {
+              let date: Date
+              let group: GroupChoice
+          }
+          struct Provider: AppIntentTimelineProvider {
+              func placeholder(in context: Context) -> LessonEntry { LessonEntry(date: .now, group: .A) }
+              func snapshot(for configuration: LessonIntent, in context: Context) async -> LessonEntry {
+                  LessonEntry(date: .now, group: configuration.group == .B ? .B : .A)
+              }
+              func timeline(for configuration: LessonIntent, in context: Context) async -> Timeline<LessonEntry> {
+                  let now = Date()
+                  let group: GroupChoice = configuration.group == .B ? .B : .A
+                  let calendar = Calendar.current
+                  var dates: Set<Date> = [now]
+                  for offset in 0...2 {
+                      guard let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) else { continue }
+                      if day > now { dates.insert(day) }
+                      for slot in Schedule.day(day,group: group) {
+                          for minute in [slot.start,slot.end] {
+                              let boundary = Schedule.at(day,minute)
+                              if boundary > now { dates.insert(boundary) }
+                          }
+                      }
+                  }
+                  let entries = dates.sorted().map { LessonEntry(date: $0, group: group) }
+                  return Timeline(entries: entries, policy: .atEnd)
+              }
+          }
+          struct NextLessonWidgetView: View {
+              var entry: LessonEntry
+              @Environment(\.widgetFamily) private var family
+              var body: some View {
+                  let rows = Schedule.remaining(entry.date,group: entry.group)
+                  VStack(alignment: .leading,spacing: 4) {
+                      HStack {
+                          Image(systemName: "arrow.up.right").font(.system(size: 13,weight: .semibold)).foregroundStyle(.white)
+                          Spacer(minLength: 0)
+                      }
+                      HStack(alignment: .center,spacing: 8) {
+                          CurrentLessonView(lesson: rows.first,date: entry.date,hasLessons: !Schedule.day(entry.date,group: entry.group).isEmpty)
+                              .frame(maxWidth: family == .systemSmall ? .infinity : 112)
+                          if family != .systemSmall {
+                              Rectangle().fill(Color.mutedLesson.opacity(0.55)).frame(width: 1)
+                              VStack(alignment: .leading,spacing: 5) {
+                                  ForEach(Array(rows.dropFirst().prefix(family == .systemLarge ? 11 : 4))) { row in
+                                      UpcomingLessonView(lesson: row)
+                                  }
+                                  if rows.count <= 1 {
+                                      Text("Більше уроків немає").font(.caption).foregroundStyle(Color.mutedLesson)
+                                  }
+                              }.frame(maxWidth: .infinity, alignment: .leading)
+                          }
+                      }.frame(maxHeight: .infinity)
+                  }
+                  .widgetURL(URL(string: "nextlesson://open"))
+                  .containerBackground(for: .widget) {
+                      LinearGradient(colors:[Color(red: 0.13,green: 0.18,blue: 0.25),Color.lessonBackground],startPoint: .topLeading,endPoint: .bottomTrailing)
+                  }
+              }
+          }
+          @main struct NextLessonWidget: Widget {
+              var body: some WidgetConfiguration {
+                  AppIntentConfiguration(kind: "NextLessonWidget", intent: LessonIntent.self, provider: Provider()) { entry in
+                      NextLessonWidgetView(entry: entry)
+                  }
+                  .configurationDisplayName("NextLesson")
+                  .description("Уроки, перерви, кабінети та таймер.")
+                  .supportedFamilies([.systemSmall,.systemMedium,.systemLarge])
+              }
+          }
+          NEXTLESSON_FILE
+          cat > native/project.yml <<'NEXTLESSON_FILE'
+          name: NextLesson
+          options:
+            bundleIdPrefix: com.nextlesson
+            deploymentTarget:
+              iOS: "17.0"
+          settings:
+            base:
+              SWIFT_VERSION: "5.0"
+              MARKETING_VERSION: "1.0"
+              CURRENT_PROJECT_VERSION: "1"
+              CODE_SIGNING_ALLOWED: NO
+              TARGETED_DEVICE_FAMILY: "1"
+          targets:
+            NextLesson:
+              type: application
+              platform: iOS
+              sources:
+                - App
+                - Shared
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.nextlesson.ios
+                  GENERATE_INFOPLIST_FILE: NO
+                  INFOPLIST_FILE: App/Info.plist
+              dependencies:
+                - target: NextLessonWidget
+                  embed: true
+            NextLessonWidget:
+              type: app-extension
+              platform: iOS
+              sources:
+                - Widget
+                - Shared
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.nextlesson.ios.widget
+                  GENERATE_INFOPLIST_FILE: NO
+                  INFOPLIST_FILE: Widget/Info.plist
+                  APPLICATION_EXTENSION_API_ONLY: YES
+                  SKIP_INSTALL: YES
+          schemes:
+            NextLesson:
+              build:
+                targets:
+                  NextLesson: all
+          NEXTLESSON_FILE
+          cat > native/App/Info.plist <<'NEXTLESSON_FILE'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleDisplayName</key><string>NextLesson</string>
+          <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+          <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+          <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+          <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+          <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+          <key>UILaunchScreen</key><dict/>
+          <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>nextlesson</string></array></dict></array>
+          <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+          </dict></plist>
+          NEXTLESSON_FILE
+          cat > native/Widget/Info.plist <<'NEXTLESSON_FILE'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleDisplayName</key><string>NextLesson</string>
+          <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+          <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+          <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+          <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+          <key>CFBundlePackageType</key><string>XPC!</string>
+          <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+          <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+          <key>NSExtension</key><dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>
+          </dict></plist>
+          NEXTLESSON_FILE
+          cd native
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen generate
+      - name: Compile for physical iPhone
+        run: |
+          cd native
+          xcodebuild -project NextLesson.xcodeproj -scheme NextLesson -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/nextlesson-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/nextlesson-build/Build/Products/Release-iphoneos/NextLesson.app" Payload/
+          test -d Payload/NextLesson.app/PlugIns/NextLessonWidget.appex
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/NextLesson.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/NextLesson.app/PlugIns/NextLessonWidget.appex/Info.plist
+          zip -qry NextLesson-iOS.ipa Payload
+          unzip -t NextLesson-iOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NextLesson-iOS-IPA
+          path: NextLesson-iOS.ipa
+          if-no-files-found: error
+      - name: Publish IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view ios-native-v1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload ios-native-v1.0 NextLesson-iOS.ipa --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create ios-native-v1.0 NextLesson-iOS.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson iOS Native 1.0" --notes "Unsigned IPA for iOS 17+. Includes WidgetKit extension. Sign the app AND widget extension using a sideloading tool that preserves extensions. Widget subgroup is selected in Edit Widget. iOS controls widget timeline refresh." --latest=false
+          fi
