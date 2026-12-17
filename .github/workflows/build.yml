@@ -151,8 +151,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 13; versionName '1.12'")
-          assert "versionCode 13" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 14; versionName '1.13'")
+          assert "versionCode 14" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.12",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.13",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.12")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.13")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>12);
+                boolean newer=major>1||(major==1&&minor>13);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -656,7 +656,7 @@ jobs:
            TextView sampleTitle=text("Математика",24,wp.getInt("widget_text_color",0xfff3f5ff),true);left.addView(sampleTitle);space(left,5);left.addView(text("08:00–08:45",15,0xffe6ebf6,false));left.addView(text("Кабинет 402",10,0xffb8c3d5,false));previewColumns.addView(left,new LinearLayout.LayoutParams(0,-1,1));
            View line=new View(this);line.setBackgroundColor(0xff798ba5);LinearLayout.LayoutParams lpLine=new LinearLayout.LayoutParams(dp(1),dp(76));lpLine.setMargins(dp(6),0,dp(8),0);previewColumns.addView(line,lpLine);
            LinearLayout right=column();right.setGravity(Gravity.CENTER_VERTICAL);
-           String[] previewNames={"Електротехніка","Географія","Історія України"};String[] previewTimes={"08:50–09:35","09:40–10:25","10:30–11:15"};
+           String[] previewNames={"Перемена","Електротех.","Перемена"};String[] previewTimes={"08:45–08:50","08:50–09:35","09:35–09:40"};
            for(int k=0;k<3;k++){LinearLayout rr=new LinearLayout(this);rr.setGravity(Gravity.CENTER_VERTICAL);TextView tt=text(previewNames[k],11,0xfff3f5ff,true);tt.setMaxLines(2);rr.addView(tt,new LinearLayout.LayoutParams(0,-2,1));rr.addView(text(previewTimes[k],9,0xffd4ddeb,false));right.addView(rr,new LinearLayout.LayoutParams(-1,0,1));}
            previewColumns.addView(right,new LinearLayout.LayoutParams(0,-1,1.2f));sampleBody.addView(previewColumns,new LinearLayout.LayoutParams(-1,0,1));sample.addView(sampleBody,new FrameLayout.LayoutParams(-1,-1));body.addView(sample,new LinearLayout.LayoutParams(-1,dp(160)));space(body,12);
           ''' +s[end:]
@@ -717,7 +717,7 @@ jobs:
           from pathlib import Path
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java")
           s=p.read_text()
-          s=s.replace('Листай карточки вверх или вниз: текущий урок и до трёх следующих. Кнопка Сейчас возвращает к ближайшему уроку. Android может задерживать обновление в режиме экономии энергии.','Слева текущий урок, справа оставшиеся уроки только на сегодня. Кнопка Сейчас возвращает к началу списка. Android может задерживать обновления в режиме экономии энергии.')
+          s=s.replace('Листай карточки вверх или вниз: текущий урок и до трёх следующих. Кнопка Сейчас возвращает к ближайшему уроку. Android может задерживать обновление в режиме экономии энергии.','Слева текущий урок или перемена, справа оставшиеся уроки и перемены только на сегодня. Кнопка Сейчас возвращает к началу списка. Android может задерживать обновления в режиме экономии энергии.')
           s=s.replace('left.addView(text("Кабинет 402",10,0xffb8c3d5,false));','left.addView(text("Каб. 402",10,0xffb8c3d5,false));')
           s=s.replace('TextView sampleTitle=text("Математика",24,','TextView sampleTitle=text("Математика",28,')
           s=s.replace('"Електротехніка","Географія","Історія України"','"Електротех.","Географія","Іст. України"')
@@ -737,8 +737,9 @@ jobs:
            static final String RESET="com.nextlesson.app.WIDGET_RESET", TICK="com.nextlesson.app.WIDGET_TICK";
            static final String[] DAYS={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
            static class Slot {
-            Store.Lesson lesson; ZonedDateTime start,end;
-            Slot(Store.Lesson l,ZonedDateTime s,ZonedDateTime e){lesson=l;start=s;end=e;}
+            Store.Lesson lesson; ZonedDateTime start,end; boolean isBreak;
+            Slot(Store.Lesson l,ZonedDateTime s,ZonedDateTime e){this(l,s,e,false);}
+             Slot(Store.Lesson l,ZonedDateTime s,ZonedDateTime e,boolean br){lesson=l;start=s;end=e;isBreak=br;}
            }
            static ArrayList<Slot> slots(Context c,ZonedDateTime now){
             ArrayList<Slot> a=new ArrayList<>();
@@ -746,10 +747,19 @@ jobs:
             for(Store.Lesson l:Store.load(c))if(l.day==date.getDayOfWeek().getValue()){
              ZonedDateTime start=date.atStartOfDay().plusMinutes(l.start).atZone(now.getZone());
              ZonedDateTime end=date.atStartOfDay().plusMinutes(l.end).atZone(now.getZone());
-             if(end.isAfter(now))a.add(new Slot(l,start,end));
+             if(end.isAfter(start))a.add(new Slot(l,start,end));
             }
             a.sort(Comparator.comparing(s->s.start));
-            return a;
+            ArrayList<Slot> result=new ArrayList<>();Slot prev=null;
+             for(Slot item:a){
+              if(prev!=null&&item.start.isAfter(prev.end)){
+               Store.Lesson br=new Store.Lesson(item.lesson.day,prev.lesson.end,item.lesson.start,"Перемена","");
+               if(item.start.isAfter(now))result.add(new Slot(br,prev.end,item.start,true));
+              }
+              if(item.end.isAfter(now))result.add(item);
+              if(prev==null||item.end.isAfter(prev.end))prev=item;
+             }
+             return result;
            }
            static boolean hasToday(Context c,ZonedDateTime now){
             for(Store.Lesson l:Store.load(c))if(l.day==now.getDayOfWeek().getValue())return true;
@@ -780,10 +790,11 @@ jobs:
             v.setTextColor(R.id.up_name,titleColor(c));
             if(pos>=a.size()){v.setTextViewText(R.id.up_name,"Больше нет");v.setTextViewText(R.id.up_time,"");return v;}
             Slot s=a.get(pos);Store.Lesson l=s.lesson;
-            v.setTextViewText(R.id.up_name,shortName(l.name,true));
+            v.setTextViewText(R.id.up_name,s.isBreak?"Перемена":shortName(l.name,true));
+             if(s.isBreak)v.setTextColor(R.id.up_name,0xff71e4c0);
             String range=Store.time(l.start)+"–"+Store.time(l.end);
             if(!s.start.toLocalDate().equals(now.toLocalDate()))range=DAYS[l.day-1]+" "+range;
-            v.setTextViewText(R.id.up_time,range+(l.room==null||l.room.trim().isEmpty()?"":"\nКаб. "+l.room.trim()));
+            v.setTextViewText(R.id.up_time,range+(s.isBreak?"\n"+(l.end-l.start)+" мин":l.room==null||l.room.trim().isEmpty()?"":"\nКаб. "+l.room.trim()));
             return v;
            }
            static void refresh(Context c){
@@ -818,10 +829,11 @@ jobs:
             v.setTextColor(R.id.current_title,titleColor(c));
             if(a.isEmpty()){boolean done=hasToday(c,now);v.setTextViewText(R.id.current_title,done?"Уроки окончены":"Нет уроков");v.setTextViewText(R.id.current_time,done?"На сегодня всё":"Сегодня выходной");v.setTextViewText(R.id.current_day,"");}
             else{
-             Slot first=a.get(0);v.setTextViewText(R.id.current_title,shortName(first.lesson.name,false));
+             Slot first=a.get(0);v.setTextViewText(R.id.current_title,first.isBreak?"Перемена":shortName(first.lesson.name,false));
+              if(first.isBreak)v.setTextColor(R.id.current_title,0xff71e4c0);
              v.setTextViewText(R.id.current_time,Store.time(first.lesson.start)+"–"+Store.time(first.lesson.end));
              String day=first.start.toLocalDate().equals(now.toLocalDate())?"":first.start.toLocalDate().equals(now.toLocalDate().plusDays(1))?"Завтра":DAYS[first.lesson.day-1];
-             v.setTextViewText(R.id.current_day,first.lesson.room==null||first.lesson.room.trim().isEmpty()?day:"Каб. "+first.lesson.room.trim());
+             v.setTextViewText(R.id.current_day,first.isBreak?(first.lesson.end-first.lesson.start)+" мин · до урока":first.lesson.room==null||first.lesson.room.trim().isEmpty()?day:"Каб. "+first.lesson.room.trim());
             }
             if(Build.VERSION.SDK_INT>=31){
              RemoteViews.RemoteCollectionItems.Builder b=new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
@@ -1029,4 +1041,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.12 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.12" --notes "Добавлены кабинеты текущего и следующих уроков в существующий виджет. Компоновка, прокрутка, прозрачность и расписание Рб-61 сохранены." --latest
+          gh release create v1.13 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.13" --notes "Виджет показывает перемены между уроками, их время и длительность. Текущая перемена отображается слева, предстоящие перемены — в списке справа. Компоновка, кабинеты, прозрачность и расписание Рб-61 сохранены." --latest
