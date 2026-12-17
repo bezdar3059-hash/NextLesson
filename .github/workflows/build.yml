@@ -151,8 +151,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 19; versionName '1.18'")
-          assert "versionCode 19" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 20; versionName '1.19'")
+          assert "versionCode 20" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.18",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.19",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.18")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.19")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>18);
+                boolean newer=major>1||(major==1&&minor>19);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -650,7 +650,7 @@ jobs:
           end=s.index(' TextView opacityLabel=text(',start)
           s=s[:start]+''' LinearLayout sampleBody=column();pad(sampleBody,12);
            LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
-           top.addView(text("NEXTLESSON ↗",13,0xffffffff,true),new LinearLayout.LayoutParams(0,dp(29),1));top.addView(text("Сейчас ↻",13,0xffb8c3d5,false));sampleBody.addView(top);
+           top.addView(text("↗",18,0xffffffff,true),new LinearLayout.LayoutParams(dp(32),dp(22)));sampleBody.addView(top);
            LinearLayout previewColumns=new LinearLayout(this);previewColumns.setGravity(Gravity.CENTER_VERTICAL);
            LinearLayout left=column();left.setGravity(Gravity.CENTER_VERTICAL);
            TextView sampleTitle=text("Математика",24,wp.getInt("widget_text_color",0xfff3f5ff),true);left.addView(sampleTitle);space(left,5);left.addView(text("08:00–08:45",15,0xffe6ebf6,false));left.addView(text("Кабинет 402",10,0xffb8c3d5,false));previewColumns.addView(left,new LinearLayout.LayoutParams(0,-1,1));
@@ -717,7 +717,7 @@ jobs:
           from pathlib import Path
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java")
           s=p.read_text()
-          s=s.replace('Листай карточки вверх или вниз: текущий урок и до трёх следующих. Кнопка Сейчас возвращает к ближайшему уроку. Android может задерживать обновление в режиме экономии энергии.','Слева текущий урок или перемена, справа оставшиеся уроки и перемены только на сегодня. Кнопка Сейчас возвращает к началу списка. Android может задерживать обновления в режиме экономии энергии.')
+          s=s.replace('Листай карточки вверх или вниз: текущий урок и до трёх следующих. Кнопка Сейчас возвращает к ближайшему уроку. Android может задерживать обновление в режиме экономии энергии.','Слева текущий урок или перемена, справа оставшиеся уроки и перемены на сегодня. Стрелка открывает приложение. Автоматическая проверка каждые 5 секунд при включённом экране. Android может ограничивать работу в фоне.')
           s=s.replace('left.addView(text("Кабинет 402",10,0xffb8c3d5,false));','left.addView(text("Каб. 402",10,0xffb8c3d5,false));')
           s=s.replace('TextView sampleTitle=text("Математика",24,','TextView sampleTitle=text("Математика",28,')
           s=s.replace('"Електротехніка","Географія","Історія України"','"Електротех.","Географія","Іст. України"')
@@ -734,7 +734,7 @@ jobs:
           import java.util.*;
           
           public class LessonWidget extends AppWidgetProvider {
-           static final String RESET="com.nextlesson.app.WIDGET_RESET", TICK="com.nextlesson.app.WIDGET_TICK";
+           static final String TICK="com.nextlesson.app.WIDGET_TICK";
            static final String[] DAYS={"Пн","Вт","Ср","Чт","Пт","Сб","Вс"};
            static class Slot {
             Store.Lesson lesson; ZonedDateTime start,end; boolean isBreak;
@@ -816,13 +816,12 @@ jobs:
             int[] ids=m.getAppWidgetIds(new ComponentName(c,LessonWidget.class));
             for(int id:ids)render(c,m,id);schedule(c,ids.length>0);
            }
-           @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,m,id);schedule(c,ids.length>0);}
+           @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,m,id);schedule(c,ids.length>0);WidgetRefreshService.ensure(c); }
            @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle opts){render(c,m,id);schedule(c,true);}
-           @Override public void onDisabled(Context c){schedule(c,false);}
+           @Override public void onDisabled(Context c){schedule(c,false);c.stopService(new Intent(c,WidgetRefreshService.class));}
            @Override public void onReceive(Context c,Intent i){
             super.onReceive(c,i);String action=i.getAction();
-            if(RESET.equals(action)){int id=i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);if(id!=-1){AppWidgetManager m=AppWidgetManager.getInstance(c);render(c,m,id);RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget);v.setScrollPosition(R.id.widget_list,0);m.partiallyUpdateAppWidget(id,v);}}
-            else if(TICK.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)||Intent.ACTION_BOOT_COMPLETED.equals(action))refresh(c);
+            if(TICK.equals(action)||Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)||Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)||Intent.ACTION_BOOT_COMPLETED.equals(action))refresh(c);
            }
            static PendingIntent tickIntent(Context c){return PendingIntent.getBroadcast(c,710,new Intent(c,LessonWidget.class).setAction(TICK),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
            static void schedule(Context c,boolean enabled){
@@ -884,8 +883,6 @@ jobs:
              v.setRemoteAdapter(R.id.widget_list,adapter);
             }
             v.setOnClickPendingIntent(R.id.widget_open,PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
-            Intent reset=new Intent(c,LessonWidget.class).setAction(RESET).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
-            v.setOnClickPendingIntent(R.id.widget_reset,PendingIntent.getBroadcast(c,id,reset,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
             m.updateAppWidget(id,v);
             if(Build.VERSION.SDK_INT<31)m.notifyAppWidgetViewDataChanged(id,R.id.widget_list);
            }
@@ -918,9 +915,8 @@ jobs:
           <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
            <ImageView android:id="@+id/widget_background" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_card_bg" android:importantForAccessibility="no"/>
            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="9dp">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="25dp" android:gravity="center_vertical" android:orientation="horizontal">
-             <TextView android:id="@+id/widget_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:text="NEXTLESSON ↗" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold"/>
-             <TextView android:id="@+id/widget_reset" android:layout_width="wrap_content" android:layout_height="match_parent" android:gravity="center" android:text="Сейчас ↻" android:textColor="#B8C3D5" android:textSize="13sp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="22dp" android:gravity="center_vertical" android:orientation="horizontal">
+             <TextView android:id="@+id/widget_open" android:layout_width="32dp" android:layout_height="match_parent" android:gravity="start|center_vertical" android:text="↗" android:contentDescription="Відкрити застосунок" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical">
              <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingEnd="8dp">
@@ -1042,6 +1038,86 @@ jobs:
            }
           }
           PRESET
+      - name: Enable five-second widget refresh
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("project/app/src/main/AndroidManifest.xml")
+          s=p.read_text()
+          assert "<application " in s and "</application>" in s
+          s=s.replace("<application ",'<uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/><application ',1)
+          s=s.replace("</application>",'<service android:name=".WidgetRefreshService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-requested live school timetable widget updates while screen is on"/></service></application>',1)
+          p.write_text(s)
+          p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java")
+          s=p.read_text()
+          assert "super.onResume();" in s
+          s=s.replace("super.onResume();","super.onResume();WidgetRefreshService.ensure(this);",1)
+          p.write_text(s)
+          PY
+          cat > project/app/src/main/java/com/nextlesson/app/WidgetRefreshService.java <<'WIDGET_REFRESH'
+          package com.nextlesson.app;
+          import android.app.*;
+          import android.appwidget.AppWidgetManager;
+          import android.content.*;
+          import android.os.*;
+          import java.time.ZonedDateTime;
+
+          public final class WidgetRefreshService extends Service {
+           private final Handler handler=new Handler(Looper.getMainLooper());
+           private String lastState=null;
+           private boolean registered=false;
+           private final Runnable poll=new Runnable(){
+            @Override public void run(){
+             if(!hasWidgets(WidgetRefreshService.this)){stopSelf();return;}
+             PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);
+             if(power==null||power.isInteractive()){
+              ZonedDateTime now=ZonedDateTime.now();
+              StringBuilder state=new StringBuilder(now.toLocalDate().toString());
+              for(LessonWidget.Slot slot:LessonWidget.slots(WidgetRefreshService.this,now)){
+               state.append('|').append(slot.start.toInstant()).append('/').append(slot.end.toInstant()).append('/').append(!now.isBefore(slot.start)).append('/').append(slot.lesson.name).append('/').append(slot.lesson.room);
+              }
+              String next=state.toString();
+              if(!next.equals(lastState)){LessonWidget.refresh(WidgetRefreshService.this);lastState=next;}
+              handler.postDelayed(this,5000);
+             }
+            }
+           };
+           private final BroadcastReceiver screen=new BroadcastReceiver(){
+            @Override public void onReceive(Context context,Intent intent){
+             handler.removeCallbacks(poll);
+             if(Intent.ACTION_SCREEN_ON.equals(intent.getAction())){lastState=null;handler.post(poll);}
+            }
+           };
+           private static boolean hasWidgets(Context c){
+            return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,LessonWidget.class)).length>0;
+           }
+           static void ensure(Context c){
+            if(!hasWidgets(c))return;
+            Intent i=new Intent(c,WidgetRefreshService.class);
+            try{if(Build.VERSION.SDK_INT>=26)c.startForegroundService(i);else c.startService(i);}catch(RuntimeException ignored){}
+           }
+           @Override public void onCreate(){
+            super.onCreate();
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            if(Build.VERSION.SDK_INT>=26){NotificationChannel channel=new NotificationChannel("widget_refresh","Оновлення віджета",NotificationManager.IMPORTANCE_LOW);channel.setShowBadge(false);manager.createNotificationChannel(channel);}
+            PendingIntent open=PendingIntent.getActivity(this,921,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder builder=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,"widget_refresh"):new Notification.Builder(this);
+            Notification notification=builder.setSmallIcon(android.R.drawable.ic_menu_today).setContentTitle("NextLesson").setContentText("Автоматичне оновлення розкладу").setContentIntent(open).setOngoing(true).setShowWhen(false).setPriority(Notification.PRIORITY_LOW).build();
+            startForeground(921,notification);
+            IntentFilter filter=new IntentFilter();filter.addAction(Intent.ACTION_SCREEN_ON);filter.addAction(Intent.ACTION_SCREEN_OFF);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(screen,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(screen,filter);
+            registered=true;
+           }
+           @Override public int onStartCommand(Intent intent,int flags,int startId){
+            handler.removeCallbacks(poll);lastState=null;handler.post(poll);return START_STICKY;
+           }
+           @Override public void onDestroy(){
+            handler.removeCallbacks(poll);if(registered)unregisterReceiver(screen);super.onDestroy();
+           }
+           @Override public IBinder onBind(Intent intent){return null;}
+          }
+          WIDGET_REFRESH
       - name: Restore app signing key
         id: signing
         uses: actions/cache/restore@v4
@@ -1086,4 +1162,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.18 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.18" --notes "Исправлено обрезание таймера: подпись вынесена отдельно, цифры занимают всю ширину левой колонки. Кабинеты, перемены и правый список сохранены." --latest
+          gh release create v1.19 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.19" --notes "Убраны заголовок и ручное обновление, оставлена стрелка открытия приложения. Автоматическая проверка расписания каждые 5 секунд при включённом экране, с фоновой службой и системным уведомлением. Таймеры и оформление сохранены." --latest
