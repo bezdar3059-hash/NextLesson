@@ -151,8 +151,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 16; versionName '1.15'")
-          assert "versionCode 16" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 17; versionName '1.16'")
+          assert "versionCode 17" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.15",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.16",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.15")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.16")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>15);
+                boolean newer=major>1||(major==1&&minor>16);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -831,7 +831,11 @@ jobs:
             ZonedDateTime now=ZonedDateTime.now();ArrayList<Slot> a=slots(c,now);
             ZonedDateTime boundary=now.toLocalDate().plusDays(1).atStartOfDay(now.getZone());
             if(!a.isEmpty()){Slot first=a.get(0);boundary=now.isBefore(first.start)?first.start:first.end;}
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC,boundary.toInstant().toEpochMilli()+350,pi);
+            long when=boundary.toInstant().toEpochMilli()+350;
+            try{
+             if(Build.VERSION.SDK_INT<31||alarm.canScheduleExactAlarms())alarm.setExactAndAllowWhileIdle(AlarmManager.RTC,when,pi);
+             else alarm.setAndAllowWhileIdle(AlarmManager.RTC,when,pi);
+            }catch(SecurityException ex){alarm.setAndAllowWhileIdle(AlarmManager.RTC,when,pi);}
            }
            static void render(Context c,AppWidgetManager m,int id){
             ZonedDateTime now=ZonedDateTime.now();ArrayList<Slot> a=slots(c,now);
@@ -843,6 +847,9 @@ jobs:
             v.setTextColor(R.id.current_title,titleColor(c));
             v.setViewVisibility(R.id.current_title,android.view.View.VISIBLE);
             v.setViewVisibility(R.id.current_break,android.view.View.GONE);
+            v.setViewVisibility(R.id.current_time,android.view.View.VISIBLE);
+            v.setViewVisibility(R.id.current_countdown,android.view.View.GONE);
+            v.setChronometer(R.id.current_countdown,SystemClock.elapsedRealtime(),null,false);
             if(a.isEmpty()){boolean done=hasToday(c,now);v.setTextViewText(R.id.current_title,done?"Уроки окончены":"Нет уроков");v.setTextViewText(R.id.current_time,done?"На сегодня всё":"Сегодня выходной");v.setTextViewText(R.id.current_day,"");}
             else{
              Slot first=a.get(0);
@@ -852,7 +859,14 @@ jobs:
              }else v.setTextViewText(R.id.current_title,shortName(first.lesson.name,false));
              v.setTextViewText(R.id.current_time,Store.time(first.lesson.start)+"–"+Store.time(first.lesson.end));
              String day=first.start.toLocalDate().equals(now.toLocalDate())?"":first.start.toLocalDate().equals(now.toLocalDate().plusDays(1))?"Завтра":DAYS[first.lesson.day-1];
-             v.setTextViewText(R.id.current_day,first.isBreak?(first.lesson.end-first.lesson.start)+" хв":first.lesson.room==null||first.lesson.room.trim().isEmpty()?day:"Каб. "+first.lesson.room.trim());
+             if(first.isBreak&&!now.isBefore(first.start)){
+              long remaining=Math.max(0,Duration.between(now,first.end).toMillis());
+              v.setViewVisibility(R.id.current_time,android.view.View.GONE);
+              v.setViewVisibility(R.id.current_countdown,android.view.View.VISIBLE);
+              v.setChronometerCountDown(R.id.current_countdown,true);
+              v.setChronometer(R.id.current_countdown,SystemClock.elapsedRealtime()+remaining,null,true);
+              v.setTextViewText(R.id.current_day,"Залишилось до уроку");
+             }else v.setTextViewText(R.id.current_day,first.isBreak?(first.lesson.end-first.lesson.start)+" хв":first.lesson.room==null||first.lesson.room.trim().isEmpty()?day:"Каб. "+first.lesson.room.trim());
             }
             if(Build.VERSION.SDK_INT>=31){
              RemoteViews.RemoteCollectionItems.Builder b=new RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
@@ -907,6 +921,7 @@ jobs:
               <TextView android:id="@+id/current_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="25sp" android:textStyle="bold" android:maxLines="2" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="15sp" android:autoSizeMaxTextSize="26sp" android:autoSizeStepGranularity="1sp" android:ellipsize="end" android:includeFontPadding="false"/>
               <TextView android:id="@+id/current_break" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Перерва\nміж уроками" android:textColor="#71E4C0" android:textSize="15sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" android:includeFontPadding="false" android:visibility="gone"/>
               <TextView android:id="@+id/current_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#E6EBF6" android:textSize="17sp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="12sp" android:autoSizeMaxTextSize="17sp" android:layout_marginTop="7dp" android:includeFontPadding="false"/>
+              <Chronometer android:id="@+id/current_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#E6EBF6" android:textSize="22sp" android:textStyle="bold" android:countDown="true" android:maxLines="1" android:singleLine="true" android:layout_marginTop="7dp" android:includeFontPadding="false" android:visibility="gone"/>
               <TextView android:id="@+id/current_day" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#B8C3D5" android:textSize="10sp" android:maxLines="1" android:includeFontPadding="false"/>
              </LinearLayout>
              <ImageView android:layout_width="1dp" android:layout_height="match_parent" android:layout_marginTop="5dp" android:layout_marginBottom="3dp" android:background="#8893A6" android:importantForAccessibility="no"/>
@@ -1064,4 +1079,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.15 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.15" --notes "Расширена колонка времени. Время урока отображается одной строкой с автоматическим уменьшением шрифта; кабинет вынесен в отдельную строку. Перемены и основной дизайн сохранены." --latest
+          gh release create v1.16 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.16" --notes "Во время перемены виджет показывает обратный отсчёт до следующего урока вместо интервала времени. Будущие перемены, кабинеты и оформление сохранены." --latest
