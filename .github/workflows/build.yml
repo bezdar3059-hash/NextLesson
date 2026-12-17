@@ -151,8 +151,8 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           p=Path("project/app/build.gradle")
-          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 15; versionName '1.14'")
-          assert "versionCode 15" in s
+          s=p.read_text().replace("versionCode 1; versionName '1.0'","versionCode 16; versionName '1.15'")
+          assert "versionCode 16" in s
           p.write_text(s+"\ndependencies { implementation 'cz.adaptech.tesseract4android:tesseract4android:4.9.0' }\n")
           p=Path("project/settings.gradle");s=p.read_text();assert "mavenCentral()" in s
           p.write_text(s.replace("mavenCentral()","mavenCentral(); maven { url 'https://jitpack.io' }"))
@@ -160,7 +160,7 @@ jobs:
           p=Path("project/app/src/main/java/com/nextlesson/app/MainActivity.java");s=p.read_text()
           assert 'body.addView(action("+ Добавить урок",()->edit(null)));' in s
           s=s.replace('body.addView(action("+ Добавить урок",()->edit(null)));','body.addView(action("+ Добавить урок",()->edit(null)));space(body,8);body.addView(action("Импорт со скриншота",()->Extras.pick(this)));')
-          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.14",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
+          s=s.replace('void showSettings(){','void showSettings(){body.addView(text("NextLesson · версия 1.15",20,fg,true));space(body,12);body.addView(action("Проверить обновления",()->Extras.updates(this)));space(body,8);body.addView(action("Скопировать расписание",()->Extras.exportText(this)));space(body,8);body.addView(action("Вставить расписание из текста",()->Extras.review(this,"",day)));space(body,24);')
           s=s.replace('void confirmUninstall(){','@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==Extras.PICK&&result==RESULT_OK)Extras.result(this,data);}\n void confirmUninstall(){')
           p.write_text(s)
           PY
@@ -187,7 +187,7 @@ jobs:
            static final String API="https://api.github.com/repos/bezdar3059-hash/NextLesson/releases/latest";
            static void browse(MainActivity a,String url){try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){Toast.makeText(a,"Не удалось открыть браузер",1).show();}}
            static void updates(MainActivity a){
-             new AlertDialog.Builder(a).setTitle("Обновления · 1.14")
+             new AlertDialog.Builder(a).setTitle("Обновления · 1.15")
               .setMessage("Репозиторий закрытый. Открой последнюю версию в браузере, где ты вошёл в GitHub. Для автоматической проверки можно использовать токен GitHub с правом чтения Contents. Токен не сохраняется.")
               .setNegativeButton("Отмена",null).setNeutralButton("Проверить по токену",(d,w)->token(a))
               .setPositiveButton("Открыть обновления",(d,w)->browse(a,RELEASES)).show();
@@ -201,7 +201,7 @@ jobs:
                 HttpURLConnection c=(HttpURLConnection)new URL(API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/vnd.github+json");
                 String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){copy(in,out);raw=out.toString("UTF-8");}finally{c.disconnect();}
                 JSONObject obj=new JSONObject(raw);String tag=obj.getString("tag_name");String[] parts=tag.replaceFirst("^v","").split("\\.");int major=Integer.parseInt(parts[0]),minor=parts.length>1?Integer.parseInt(parts[1]):0;
-                boolean newer=major>1||(major==1&&minor>14);
+                boolean newer=major>1||(major==1&&minor>15);
                 a.runOnUiThread(()->{AlertDialog.Builder b=new AlertDialog.Builder(a).setTitle(newer?"Есть обновление":"Установлена актуальная версия").setMessage("Последняя версия: "+tag).setNegativeButton("Закрыть",null);if(newer)b.setPositiveButton("Скачать",(x,y)->browse(a,RELEASES));b.show();});
               }catch(Exception ex){a.runOnUiThread(()->new AlertDialog.Builder(a).setTitle("Не удалось проверить").setMessage("Проверь интернет и доступ токена к NextLesson.").setPositiveButton("Открыть в браузере",(x,y)->browse(a,RELEASES)).setNegativeButton("Закрыть",null).show());}}).start();
              }).show();
@@ -788,7 +788,9 @@ jobs:
            static RemoteViews card(Context c,ArrayList<Slot> a,int pos,ZonedDateTime now){
             RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_card);
             v.setTextColor(R.id.up_name,titleColor(c));
-            v.setViewVisibility(R.id.up_time,android.view.View.VISIBLE);
+            v.setViewVisibility(R.id.up_details,android.view.View.VISIBLE);
+            v.setViewVisibility(R.id.up_room,android.view.View.GONE);
+            v.setTextViewText(R.id.up_room,"");
             v.setTextViewTextSize(R.id.up_name,android.util.TypedValue.COMPLEX_UNIT_SP,12);
             if(pos>=a.size()){v.setTextViewText(R.id.up_name,"Больше нет");v.setTextViewText(R.id.up_time,"");return v;}
             Slot s=a.get(pos);Store.Lesson l=s.lesson;
@@ -796,13 +798,17 @@ jobs:
              v.setTextViewText(R.id.up_name,"Перерва - "+(l.end-l.start)+" хв");
              v.setTextColor(R.id.up_name,0xff71e4c0);
              v.setTextViewTextSize(R.id.up_name,android.util.TypedValue.COMPLEX_UNIT_SP,11);
-             v.setViewVisibility(R.id.up_time,android.view.View.GONE);
+             v.setViewVisibility(R.id.up_details,android.view.View.GONE);
              return v;
             }
             v.setTextViewText(R.id.up_name,shortName(l.name,true));
             String range=Store.time(l.start)+"–"+Store.time(l.end);
             if(!s.start.toLocalDate().equals(now.toLocalDate()))range=DAYS[l.day-1]+" "+range;
-            v.setTextViewText(R.id.up_time,range+(l.room==null||l.room.trim().isEmpty()?"":"\nКаб. "+l.room.trim()));
+            v.setTextViewText(R.id.up_time,range);
+            if(l.room!=null&&!l.room.trim().isEmpty()){
+             v.setViewVisibility(R.id.up_room,android.view.View.VISIBLE);
+             v.setTextViewText(R.id.up_room,"Каб. "+l.room.trim());
+            }
             return v;
            }
            static void refresh(Context c){
@@ -912,7 +918,10 @@ jobs:
           cat > project/app/src/main/res/layout/widget_card.xml <<'FIXED_WIDGET'
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="32dp" android:minHeight="32dp" android:orientation="horizontal" android:gravity="center_vertical">
            <TextView android:id="@+id/up_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingEnd="4dp" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
-           <TextView android:id="@+id/up_time" android:layout_width="65dp" android:layout_height="match_parent" android:gravity="end|center_vertical" android:textColor="#E6EBF6" android:textSize="10sp" android:maxLines="2" android:includeFontPadding="false"/>
+           <LinearLayout android:id="@+id/up_details" android:layout_width="82dp" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
+            <TextView android:id="@+id/up_time" android:layout_width="match_parent" android:layout_height="15dp" android:gravity="end|center_vertical" android:textColor="#E6EBF6" android:textSize="10sp" android:maxLines="1" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="10sp" android:autoSizeStepGranularity="1sp" android:includeFontPadding="false"/>
+            <TextView android:id="@+id/up_room" android:layout_width="match_parent" android:layout_height="12dp" android:gravity="end|center_vertical" android:textColor="#B8C3D5" android:textSize="9sp" android:maxLines="1" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="7sp" android:autoSizeMaxTextSize="9sp" android:autoSizeStepGranularity="1sp" android:includeFontPadding="false" android:visibility="gone"/>
+           </LinearLayout>
           </LinearLayout>
           FIXED_WIDGET
           cat > project/app/src/main/res/xml/widget_info.xml <<'FIXED_WIDGET'
@@ -1055,4 +1064,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create v1.14 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.14" --notes "Исправлена компоновка перемен: Перерва між уроками слева, Перерва - N хв справа одной строкой. Сохранены кабинеты, прокрутка и прозрачность." --latest
+          gh release create v1.15 NextLesson.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NextLesson 1.15" --notes "Расширена колонка времени. Время урока отображается одной строкой с автоматическим уменьшением шрифта; кабинет вынесен в отдельную строку. Перемены и основной дизайн сохранены." --latest
