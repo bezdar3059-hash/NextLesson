@@ -1,0 +1,8 @@
+.gradle/
+.idea/
+local.properties
+build/
+*.jks
+*.keystore
+*.iml
+app/src/main/assets/tessdata/
